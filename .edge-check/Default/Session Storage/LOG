@@ -1,3 +1,2 @@
-2026/05/14-09:24:26.776 4f18 Reusing MANIFEST C:\Proyecto\.edge-check\Default\Session Storage/MANIFEST-000001
-2026/05/14-09:24:26.808 4f18 Recovering log #3
-2026/05/14-09:24:26.875 4f18 Reusing old log C:\Proyecto\.edge-check\Default\Session Storage/000003.log 
+2026/05/14-10:27:55.474 3e28 Creating DB C:\Proyecto\.edge-check\Default\Session Storage since it was missing.
+2026/05/14-10:27:56.392 3e28 Reusing MANIFEST C:\Proyecto\.edge-check\Default\Session Storage/MANIFEST-000001

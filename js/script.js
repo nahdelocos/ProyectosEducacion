@@ -161,12 +161,14 @@ function mostrarMensaje(texto, tipo = "info", mostrarBarra = false) {
     mensaje.setAttribute("aria-live", tipo === "error" ? "assertive" : "polite");
 
     const textoMensaje = document.createElement("p");
+    textoMensaje.classList.add("mensaje-proyectos__texto");
     textoMensaje.textContent = texto;
     mensaje.appendChild(textoMensaje);
 
     if (mostrarBarra) {
         const barraCarga = document.createElement("div");
         barraCarga.classList.add("barra-carga");
+        barraCarga.setAttribute("aria-hidden", "true");
         mensaje.appendChild(barraCarga);
     }
 

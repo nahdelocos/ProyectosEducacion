@@ -1,6 +1,0 @@
-2026/05/14-09:24:31.982 3814 Reusing MANIFEST C:\Proyecto\.edge-check\Default\EdgeCoupons/coupons_data.db/MANIFEST-000001
-2026/05/14-09:24:31.983 3814 Recovering log #4
-2026/05/14-09:24:31.984 3814 Reusing old log C:\Proyecto\.edge-check\Default\EdgeCoupons/coupons_data.db/000004.log 
-2026/05/14-09:24:32.292 5174 Level-0 table #8: started
-2026/05/14-09:24:32.297 5174 Level-0 table #8: 682560 bytes OK
-2026/05/14-09:24:32.299 5174 Delete type=0 #4

@@ -13,3 +13,10 @@ https://script.google.com/macros/s/AKfycbxs8noCHi1IpGh14EdBx6RtNdDsGU7xnCw3qph0E
 ## LIVE SERVER
 
 http://localhost:5500/
+
+
+### SUBIR DIRECTORIO A GITHUB
+
+git add .
+git commit -m "Descripcion del cambio"
+git push

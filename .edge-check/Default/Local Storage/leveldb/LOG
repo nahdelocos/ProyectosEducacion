@@ -1,3 +1,2 @@
-2026/05/14-09:24:26.756 4898 Reusing MANIFEST C:\Proyecto\.edge-check\Default\Local Storage\leveldb/MANIFEST-000001
-2026/05/14-09:24:26.865 4898 Recovering log #3
-2026/05/14-09:24:26.905 4898 Reusing old log C:\Proyecto\.edge-check\Default\Local Storage\leveldb/000003.log 
+2026/05/14-10:27:55.459 4600 Creating DB C:\Proyecto\.edge-check\Default\Local Storage\leveldb since it was missing.
+2026/05/14-10:27:56.104 4600 Reusing MANIFEST C:\Proyecto\.edge-check\Default\Local Storage\leveldb/MANIFEST-000001
