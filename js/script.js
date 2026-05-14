@@ -1,13 +1,27 @@
+// Fuente de datos del portal:
 // Google Sheets funciona como una base de datos sencilla para guardar los proyectos.
-// Apps Script actua como API: lee la hoja y devuelve los datos en formato JSON.
+// Apps Script actua como API, lee la hoja y devuelve los datos en formato JSON.
 // Cada fila de la hoja representa un proyecto y cada columna representa un campo.
 const URL_PROYECTOS = "https://script.google.com/macros/s/AKfycbxs8noCHi1IpGh14EdBx6RtNdDsGU7xnCw3qph0ElYseuoSunAzo7u8Yg4r0TeQd5UR/exec?accion=proyectos";
 
-// Imagen por defecto: evita huecos visuales si falta una foto o falla la ruta.
+// Configuracion de la experiencia: imagen segura, tiempos y sensibilidad gestual.
 const IMAGEN_POR_DEFECTO = "img/proyecto-default.jpg";
 const TIEMPO_MAXIMO_CARGA = 15000;
 const UMBRAL_CLICK_CARRUSEL = 8;
+const FACTOR_DESPLAZAMIENTO_BOTON = 1.08;
+const FACTOR_DESPLAZAMIENTO_ARRASTRE = 1.45;
+const FACTOR_DESPLAZAMIENTO_RUEDA = 1.18;
+const UMBRAL_GESTO_RUEDA = 2;
+const RATIO_GESTO_HORIZONTAL_RUEDA = 1.15;
+const DURACION_CIERRE_MODAL = 320;
+const DURACION_FEEDBACK_TARJETA = 180;
+const CLASE_ENLACE_OCULTO = "is-hidden";
+const CLASE_PISTA_MENSAJE = "carrusel-pista--mensaje";
+const RUTAS_IMAGEN_CORREGIDAS = new Map([
+    ["img/gigantes.png", "img/Gigantes.png"]
+]);
 
+// Referencias del DOM. Si cambia index.html, registrarEventos valida que sigan existiendo.
 const contenedorProyectos = document.querySelector("#contenedor-proyectos");
 const carruselProyectos = document.querySelector(".carrusel-proyectos");
 const viewportCarrusel = document.querySelector(".carrusel-viewport");
@@ -25,11 +39,14 @@ const modalCurso = document.querySelector("#modal-course");
 const modalEnlace = document.querySelector("#modal-link");
 const botonCerrarModalPrincipal = document.querySelector(".project-modal__close");
 const botonesCerrarModal = [...document.querySelectorAll("[data-modal-close]")];
+const elementosFondoModal = [...document.querySelectorAll("header, main, footer")];
 
+// Estado compartido entre carrusel, tarjetas y modal.
 let proyectosVisibles = [];
 let arrastrandoConRaton = false;
 let punteroCarruselActivo = false;
 let punteroCarruselCapturado = false;
+let punteroCarruselId = null;
 let arrastreSuperoUmbral = false;
 let bloqueoClickCarrusel = false;
 let punteroTarjetaActivo = null;
@@ -40,8 +57,27 @@ let scrollInicioCarrusel = 0;
 let temporizadorResizeCarrusel = null;
 let temporizadorClickCarrusel = null;
 let temporizadorClickTarjeta = null;
+let temporizadorCierreModal = null;
+let temporizadorFeedbackTarjeta = null;
+let frameActualizacionCarrusel = null;
+let modalCerrandose = false;
+let cargaEnCurso = false;
+let tarjetaFeedbackActual = null;
 let ultimoElementoConFoco = null;
 
+// Limpia el estado interno del arrastre sin tocar la posicion del scroll.
+function limpiarEstadoArrastreCarrusel() {
+    arrastrandoConRaton = false;
+    punteroCarruselActivo = false;
+    punteroCarruselCapturado = false;
+    punteroCarruselId = null;
+
+    if (viewportCarrusel) {
+        viewportCarrusel.classList.remove("arrastrando");
+    }
+}
+
+// Tema visual: se guarda localmente, pero la pagina sigue funcionando si falla.
 function obtenerTemaGuardado() {
     try {
         const temaGuardado = localStorage.getItem("theme");
@@ -81,6 +117,7 @@ function cambiarTema() {
     aplicarTema(nuevoTema);
 }
 
+// Normalizacion de datos: protege la interfaz frente a celdas vacias o tipos inesperados.
 function obtenerTexto(valor, textoPorDefecto) {
     if (valor === undefined || valor === null || typeof valor === "object") {
         return textoPorDefecto;
@@ -104,20 +141,53 @@ function obtenerUrlSegura(url) {
     }
 }
 
+function obtenerRutaImagenSegura(valor) {
+    const rutaOriginal = obtenerTexto(valor, IMAGEN_POR_DEFECTO);
+    const rutaNormalizada = rutaOriginal.replace(/\\/g, "/").replace(/^\.\/+/, "");
+    const rutaCorregida = RUTAS_IMAGEN_CORREGIDAS.get(rutaNormalizada.toLowerCase()) || rutaNormalizada;
+
+    if (/^https?:\/\//i.test(rutaCorregida)) {
+        return obtenerUrlSegura(rutaCorregida) || IMAGEN_POR_DEFECTO;
+    }
+
+    const esImagenLocalPermitida = /^img\/[\w.%+-]+\.(png|jpe?g|webp|gif)$/i.test(rutaCorregida) &&
+        !rutaCorregida.includes("..");
+
+    return esImagenLocalPermitida ? rutaCorregida : IMAGEN_POR_DEFECTO;
+}
+
 function normalizarProyecto(proyecto) {
     const datosProyecto = proyecto && typeof proyecto === "object" ? proyecto : {};
+    const descripcionProyecto = datosProyecto.descripcion_larga ?? datosProyecto.descripcion;
 
     return {
         id: datosProyecto.id,
         titulo: obtenerTexto(datosProyecto.titulo, "Proyecto sin t\u00edtulo"),
         centro: obtenerTexto(datosProyecto.centro, "Centro no indicado"),
-        descripcion_larga: obtenerTexto(datosProyecto.descripcion_larga, "Sin descripci\u00f3n disponible."),
-        foto: obtenerTexto(datosProyecto.foto, IMAGEN_POR_DEFECTO),
+        descripcion_larga: obtenerTexto(descripcionProyecto, "Sin descripci\u00f3n disponible."),
+        foto: obtenerRutaImagenSegura(datosProyecto.foto),
         curso: obtenerTexto(datosProyecto.curso, "Curso no indicado"),
         url: obtenerUrlSegura(datosProyecto.url)
     };
 }
 
+function obtenerListaProyectos(datos) {
+    if (Array.isArray(datos)) {
+        return datos;
+    }
+
+    if (datos && Array.isArray(datos.value)) {
+        return datos.value;
+    }
+
+    if (datos && Array.isArray(datos.proyectos)) {
+        return datos.proyectos;
+    }
+
+    return null;
+}
+
+// Controles y limites del carrusel.
 function actualizarEstadoControlesCarrusel() {
     if (!viewportCarrusel || !carruselProyectos || !botonAnteriorCarrusel || !botonSiguienteCarrusel) {
         return;
@@ -133,9 +203,7 @@ function actualizarEstadoControlesCarrusel() {
 }
 
 function reiniciarCarrusel() {
-    arrastrandoConRaton = false;
-    punteroCarruselActivo = false;
-    punteroCarruselCapturado = false;
+    limpiarEstadoArrastreCarrusel();
     arrastreSuperoUmbral = false;
     bloqueoClickCarrusel = false;
     punteroTarjetaActivo = null;
@@ -145,15 +213,24 @@ function reiniciarCarrusel() {
     inicioArrastreY = 0;
     clearTimeout(temporizadorClickCarrusel);
     clearTimeout(temporizadorClickTarjeta);
-    viewportCarrusel.classList.remove("arrastrando");
-    viewportCarrusel.scrollLeft = 0;
+
+    if (frameActualizacionCarrusel !== null) {
+        cancelAnimationFrame(frameActualizacionCarrusel);
+        frameActualizacionCarrusel = null;
+    }
+
+    if (viewportCarrusel) {
+        viewportCarrusel.scrollLeft = 0;
+    }
+
     actualizarEstadoControlesCarrusel();
 }
 
-function mostrarMensaje(texto, tipo = "info", mostrarBarra = false) {
+// Mensajes reutilizables para carga, vacio y error.
+function mostrarMensaje(texto, tipo = "info", mostrarBarra = false, accion = null) {
     proyectosVisibles = [];
-    contenedorProyectos.innerHTML = "";
     reiniciarCarrusel();
+    contenedorProyectos.classList.add(CLASE_PISTA_MENSAJE);
 
     const mensaje = document.createElement("div");
     mensaje.classList.add("mensaje-proyectos", `mensaje-proyectos--${tipo}`);
@@ -172,12 +249,21 @@ function mostrarMensaje(texto, tipo = "info", mostrarBarra = false) {
         mensaje.appendChild(barraCarga);
     }
 
-    contenedorProyectos.appendChild(mensaje);
+    if (accion) {
+        const botonAccion = document.createElement("button");
+        botonAccion.classList.add("mensaje-proyectos__accion");
+        botonAccion.type = "button";
+        botonAccion.textContent = accion.texto;
+        botonAccion.addEventListener("click", accion.manejador);
+        mensaje.appendChild(botonAccion);
+    }
+
+    contenedorProyectos.replaceChildren(mensaje);
     actualizarEstadoControlesCarrusel();
 }
 
 function calcularDesplazamientoCarrusel() {
-    return Math.max(260, viewportCarrusel.clientWidth * 0.82);
+    return Math.max(320, viewportCarrusel.clientWidth * FACTOR_DESPLAZAMIENTO_BOTON);
 }
 
 function obtenerScrollMaximoCarrusel() {
@@ -185,21 +271,7 @@ function obtenerScrollMaximoCarrusel() {
         return 0;
     }
 
-    const scrollMaximoNativo = Math.max(0, viewportCarrusel.scrollWidth - viewportCarrusel.clientWidth);
-    const ultimaTarjeta = contenedorProyectos?.querySelector(".tarjeta-proyecto:last-child");
-
-    if (!ultimaTarjeta) {
-        return scrollMaximoNativo;
-    }
-
-    const rectViewport = viewportCarrusel.getBoundingClientRect();
-    const rectUltimaTarjeta = ultimaTarjeta.getBoundingClientRect();
-    const scrollMaximoPorTarjeta = Math.max(
-        0,
-        viewportCarrusel.scrollLeft + rectUltimaTarjeta.right - rectViewport.right
-    );
-
-    return Math.min(scrollMaximoNativo, scrollMaximoPorTarjeta);
+    return Math.max(0, viewportCarrusel.scrollWidth - viewportCarrusel.clientWidth);
 }
 
 function limitarScrollCarrusel(posicion) {
@@ -254,13 +326,19 @@ function bloquearClickTarjetaTemporalmente() {
     }, 80);
 }
 
+// Arrastre del carrusel: diferencia un gesto horizontal de un clic sobre tarjeta.
 function iniciarArrastreCarrusel(evento) {
+    if (!evento.isPrimary) {
+        return;
+    }
+
     if (evento.pointerType === "mouse" && evento.button !== 0) {
         return;
     }
 
     punteroCarruselActivo = true;
     punteroCarruselCapturado = false;
+    punteroCarruselId = evento.pointerId;
     arrastreSuperoUmbral = false;
     inicioArrastreX = evento.clientX;
     inicioArrastreY = evento.clientY;
@@ -269,7 +347,7 @@ function iniciarArrastreCarrusel(evento) {
 }
 
 function moverArrastreCarrusel(evento) {
-    if (!punteroCarruselActivo) {
+    if (!punteroCarruselActivo || evento.pointerId !== punteroCarruselId) {
         return;
     }
 
@@ -293,12 +371,23 @@ function moverArrastreCarrusel(evento) {
 
         evento.preventDefault();
         viewportCarrusel.classList.add("arrastrando");
-        viewportCarrusel.scrollLeft = limitarScrollCarrusel(scrollInicioCarrusel - desplazamientoX);
+        viewportCarrusel.scrollLeft = limitarScrollCarrusel(
+            scrollInicioCarrusel - desplazamientoX * FACTOR_DESPLAZAMIENTO_ARRASTRE
+        );
     }
 }
 
 function terminarArrastreCarrusel(evento) {
-    if (punteroCarruselCapturado && viewportCarrusel.releasePointerCapture) {
+    if (!punteroCarruselActivo || evento.pointerId !== punteroCarruselId) {
+        return;
+    }
+
+    const arrastreDetectado = arrastreSuperoUmbral;
+    const punteroCapturado = punteroCarruselCapturado;
+
+    limpiarEstadoArrastreCarrusel();
+
+    if (punteroCapturado && viewportCarrusel.releasePointerCapture) {
         try {
             viewportCarrusel.releasePointerCapture(evento.pointerId);
         } catch (error) {
@@ -306,52 +395,82 @@ function terminarArrastreCarrusel(evento) {
         }
     }
 
-    punteroCarruselActivo = false;
-    punteroCarruselCapturado = false;
-    arrastrandoConRaton = false;
-    viewportCarrusel.classList.remove("arrastrando");
-
-    if (arrastreSuperoUmbral) {
+    if (arrastreDetectado) {
         bloquearClickTemporalmente();
     }
 
     corregirScrollCarrusel();
 }
 
-function cancelarArrastreCarrusel() {
-    punteroCarruselActivo = false;
-    punteroCarruselCapturado = false;
-    arrastrandoConRaton = false;
+function cancelarArrastreCarrusel(evento) {
+    if (!punteroCarruselActivo || (evento && evento.pointerId !== punteroCarruselId)) {
+        return;
+    }
+
+    limpiarEstadoArrastreCarrusel();
     arrastreSuperoUmbral = false;
     punteroTarjetaActivo = null;
-    viewportCarrusel.classList.remove("arrastrando");
+}
+
+function abandonarArrastreCarrusel(evento) {
+    if (!punteroCarruselCapturado) {
+        cancelarArrastreCarrusel(evento);
+    }
+}
+
+// Rueda/trackpad: solo intercepta gestos realmente horizontales.
+function normalizarDeltaRueda(valor, evento) {
+    if (evento.deltaMode === WheelEvent.DOM_DELTA_LINE) {
+        return valor * 16;
+    }
+
+    if (evento.deltaMode === WheelEvent.DOM_DELTA_PAGE) {
+        return valor * viewportCarrusel.clientWidth;
+    }
+
+    return valor;
 }
 
 function manejarRuedaCarrusel(evento) {
-    const gestoHorizontal = Math.abs(evento.deltaX) > Math.abs(evento.deltaY);
-    const gestoShiftHorizontal = evento.shiftKey && Math.abs(evento.deltaY) > 0;
+    const deltaX = normalizarDeltaRueda(evento.deltaX, evento);
+    const deltaY = normalizarDeltaRueda(evento.deltaY, evento);
+    const desplazamientoX = Math.abs(deltaX);
+    const desplazamientoY = Math.abs(deltaY);
+    const gestoHorizontal = desplazamientoX > UMBRAL_GESTO_RUEDA &&
+        desplazamientoX > desplazamientoY * RATIO_GESTO_HORIZONTAL_RUEDA;
+    const gestoShiftHorizontal = evento.shiftKey &&
+        desplazamientoY > UMBRAL_GESTO_RUEDA &&
+        desplazamientoY > desplazamientoX * RATIO_GESTO_HORIZONTAL_RUEDA;
 
     if (!gestoHorizontal && !gestoShiftHorizontal) {
         return;
     }
 
-    bloquearClickTemporalmente();
+    const deltaCarrusel = gestoHorizontal ? deltaX : deltaY;
+    const scrollActual = viewportCarrusel.scrollLeft;
+    const scrollSiguiente = limitarScrollCarrusel(
+        scrollActual + deltaCarrusel * FACTOR_DESPLAZAMIENTO_RUEDA
+    );
+    const puedeMoverse = Math.abs(scrollSiguiente - scrollActual) > 0.5;
 
-    if (gestoHorizontal) {
-        evento.preventDefault();
-        viewportCarrusel.scrollLeft = limitarScrollCarrusel(viewportCarrusel.scrollLeft + evento.deltaX);
+    if (!puedeMoverse) {
         return;
     }
 
-    if (gestoShiftHorizontal) {
-        evento.preventDefault();
-        viewportCarrusel.scrollLeft = limitarScrollCarrusel(viewportCarrusel.scrollLeft + evento.deltaY);
-    }
+    evento.preventDefault();
+    bloquearClickTemporalmente();
+    viewportCarrusel.scrollLeft = scrollSiguiente;
 }
 
 function manejarScrollCarrusel() {
-    corregirScrollCarrusel();
-    actualizarEstadoControlesCarrusel();
+    if (frameActualizacionCarrusel !== null) {
+        return;
+    }
+
+    frameActualizacionCarrusel = requestAnimationFrame(() => {
+        frameActualizacionCarrusel = null;
+        actualizarEstadoControlesCarrusel();
+    });
 }
 
 function recalcularCarrusel() {
@@ -363,20 +482,29 @@ function recalcularCarrusel() {
 }
 
 function actualizarContadores(listaProyectos) {
+    if (!totalProyectos) {
+        return;
+    }
+
     totalProyectos.textContent = listaProyectos.length;
 }
 
+// Imagenes seguras: si la URL de la hoja falla, se cambia una sola vez al fallback.
+function asignarImagenConFallback(imagen, src, textoAlternativo) {
+    imagen.alt = textoAlternativo;
+    imagen.onerror = () => {
+        imagen.onerror = null;
+        imagen.src = IMAGEN_POR_DEFECTO;
+    };
+    imagen.src = src || IMAGEN_POR_DEFECTO;
+}
+
+// Renderizado de tarjetas del carrusel.
 function prepararImagen(src, titulo) {
     const imagen = document.createElement("img");
-    imagen.alt = `Imagen del proyecto ${titulo}`;
     imagen.loading = "lazy";
     imagen.decoding = "async";
-
-    imagen.addEventListener("error", () => {
-        imagen.src = IMAGEN_POR_DEFECTO;
-    }, { once: true });
-
-    imagen.src = src || IMAGEN_POR_DEFECTO;
+    asignarImagenConFallback(imagen, src, `Imagen del proyecto ${titulo}`);
     return imagen;
 }
 
@@ -388,6 +516,8 @@ function crearTarjetaProyecto(proyecto, indiceProyecto) {
     tarjeta.dataset.proyectoIndice = String(indiceProyecto);
     tarjeta.dataset.proyectoId = String(proyecto.id ?? indiceProyecto);
     tarjeta.setAttribute("aria-label", `Ver detalle: ${proyecto.titulo}`);
+    tarjeta.setAttribute("aria-haspopup", "dialog");
+    tarjeta.setAttribute("aria-controls", "project-modal");
 
     const imagen = prepararImagen(proyecto.foto, proyecto.titulo);
 
@@ -400,10 +530,12 @@ function crearTarjetaProyecto(proyecto, indiceProyecto) {
     const centro = document.createElement("span");
     centro.classList.add("centro-proyecto");
     centro.textContent = proyecto.centro;
+    centro.title = proyecto.centro;
 
     const curso = document.createElement("span");
     curso.classList.add("curso-proyecto");
     curso.textContent = proyecto.curso;
+    curso.title = proyecto.curso;
 
     const titulo = document.createElement("h3");
     titulo.textContent = proyecto.titulo;
@@ -422,8 +554,8 @@ function mostrarProyectos(listaProyectos) {
     }
 
     proyectosVisibles = listaProyectos;
-    contenedorProyectos.innerHTML = "";
     reiniciarCarrusel();
+    contenedorProyectos.classList.remove(CLASE_PISTA_MENSAJE);
 
     const fragmento = document.createDocumentFragment();
 
@@ -431,18 +563,23 @@ function mostrarProyectos(listaProyectos) {
         fragmento.appendChild(crearTarjetaProyecto(proyecto, indice));
     });
 
-    contenedorProyectos.appendChild(fragmento);
+    contenedorProyectos.replaceChildren(fragmento);
     requestAnimationFrame(actualizarEstadoControlesCarrusel);
 }
 
 function obtenerTarjetaDesdeEvento(evento) {
-    const tarjeta = evento.target.closest(".tarjeta-proyecto");
+    const objetivo = evento.target instanceof Element ? evento.target : null;
+    const tarjeta = objetivo?.closest(".tarjeta-proyecto");
     return tarjeta && contenedorProyectos.contains(tarjeta) ? tarjeta : null;
 }
 
 function obtenerProyectoDesdeTarjeta(tarjeta) {
     const indiceProyecto = Number(tarjeta.dataset.proyectoIndice);
-    return Number.isInteger(indiceProyecto) ? proyectosVisibles[indiceProyecto] : null;
+    const indiceValido = Number.isInteger(indiceProyecto) &&
+        indiceProyecto >= 0 &&
+        indiceProyecto < proyectosVisibles.length;
+
+    return indiceValido ? proyectosVisibles[indiceProyecto] : null;
 }
 
 function activarTarjetaProyecto(tarjeta) {
@@ -457,6 +594,7 @@ function activarTarjetaProyecto(tarjeta) {
     }
 }
 
+// Gestion de tarjetas: evita abrir el modal cuando el usuario solo estaba arrastrando.
 function iniciarPunteroTarjeta(evento) {
     if (!evento.isPrimary || (evento.pointerType === "mouse" && evento.button !== 0)) {
         return;
@@ -499,6 +637,10 @@ function terminarPunteroTarjeta(evento) {
     punteroTarjetaActivo = null;
 
     if (movido || bloqueoClickCarrusel || arrastreSuperoUmbral) {
+        if (movido) {
+            bloquearClickTarjetaTemporalmente();
+        }
+
         return;
     }
 
@@ -511,73 +653,166 @@ function terminarPunteroTarjeta(evento) {
 }
 
 function cancelarPunteroTarjeta(evento) {
-    if (punteroTarjetaActivo && punteroTarjetaActivo.id === evento.pointerId) {
-        punteroTarjetaActivo = null;
+    if (!punteroTarjetaActivo || (evento && punteroTarjetaActivo.id !== evento.pointerId)) {
+        return;
     }
+
+    if (punteroTarjetaActivo.movido) {
+        bloquearClickTarjetaTemporalmente();
+    }
+
+    punteroTarjetaActivo = null;
 }
 
+function prefiereMovimientoReducido() {
+    if (!window.matchMedia) {
+        return false;
+    }
+
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function animarTarjetaApertura(tarjeta) {
+    if (!(tarjeta instanceof HTMLElement) || prefiereMovimientoReducido()) {
+        return;
+    }
+
+    clearTimeout(temporizadorFeedbackTarjeta);
+    tarjetaFeedbackActual?.classList.remove("is-opening");
+    tarjetaFeedbackActual = tarjeta;
+    tarjeta.classList.add("is-opening");
+
+    temporizadorFeedbackTarjeta = setTimeout(() => {
+        tarjeta.classList.remove("is-opening");
+        tarjetaFeedbackActual = null;
+    }, DURACION_FEEDBACK_TARJETA);
+}
+
+// El enlace del modal se muestra solo si la hoja trae una URL http/https valida.
+function actualizarEnlaceModal(urlProyecto) {
+    if (!modalEnlace) {
+        return;
+    }
+
+    if (urlProyecto) {
+        modalEnlace.href = urlProyecto;
+        modalEnlace.textContent = "Ir al proyecto";
+        modalEnlace.title = "Abrir proyecto en una nueva pesta\u00f1a";
+        modalEnlace.hidden = false;
+        modalEnlace.classList.remove(CLASE_ENLACE_OCULTO);
+        modalEnlace.removeAttribute("aria-disabled");
+        modalEnlace.setAttribute("target", "_blank");
+        modalEnlace.setAttribute("rel", "noopener noreferrer");
+        return;
+    }
+
+    modalEnlace.removeAttribute("href");
+    modalEnlace.removeAttribute("target");
+    modalEnlace.removeAttribute("rel");
+    modalEnlace.removeAttribute("title");
+    modalEnlace.setAttribute("aria-disabled", "true");
+    modalEnlace.hidden = true;
+    modalEnlace.classList.add(CLASE_ENLACE_OCULTO);
+}
+
+function actualizarFondoModal(modalAbierto) {
+    elementosFondoModal.forEach((elemento) => {
+        if ("inert" in elemento) {
+            elemento.inert = modalAbierto;
+        }
+
+        if (modalAbierto) {
+            elemento.setAttribute("aria-hidden", "true");
+        } else {
+            elemento.removeAttribute("aria-hidden");
+        }
+    });
+}
+
+// Modal de detalle: reutiliza la misma estructura HTML para cualquier proyecto.
 function abrirModal(proyecto, elementoActivador = document.activeElement) {
     if (!modalProyecto || !modalFoto || !modalTitulo || !modalDescripcion || !modalCentro || !modalCurso || !modalEnlace) {
         return;
     }
 
+    clearTimeout(temporizadorCierreModal);
+    modalCerrandose = false;
+    modalProyecto.classList.remove("is-closing");
+
     if (elementoActivador instanceof HTMLElement) {
         ultimoElementoConFoco = elementoActivador;
+        animarTarjetaApertura(elementoActivador);
     }
 
-    modalFoto.onerror = () => {
-        modalFoto.src = IMAGEN_POR_DEFECTO;
-        modalFoto.onerror = null;
-    };
-    modalFoto.src = proyecto.foto || IMAGEN_POR_DEFECTO;
-    modalFoto.alt = `Imagen del proyecto ${proyecto.titulo}`;
+    asignarImagenConFallback(modalFoto, proyecto.foto, `Imagen del proyecto ${proyecto.titulo}`);
     modalTitulo.textContent = proyecto.titulo;
     modalDescripcion.textContent = proyecto.descripcion_larga;
     modalCentro.textContent = proyecto.centro;
     modalCurso.textContent = proyecto.curso;
-
-    if (proyecto.url) {
-        modalEnlace.href = proyecto.url;
-        modalEnlace.textContent = "Ir al proyecto";
-        modalEnlace.title = "Abrir proyecto en una nueva pesta\u00f1a";
-        modalEnlace.hidden = false;
-        modalEnlace.classList.remove("is-hidden");
-        modalEnlace.removeAttribute("aria-disabled");
-        modalEnlace.setAttribute("target", "_blank");
-        modalEnlace.setAttribute("rel", "noopener noreferrer");
-    } else {
-        modalEnlace.removeAttribute("href");
-        modalEnlace.removeAttribute("target");
-        modalEnlace.removeAttribute("rel");
-        modalEnlace.removeAttribute("title");
-        modalEnlace.setAttribute("aria-disabled", "true");
-        modalEnlace.hidden = true;
-        modalEnlace.classList.add("is-hidden");
-    }
+    actualizarEnlaceModal(proyecto.url);
 
     modalProyecto.classList.add("is-open");
     modalProyecto.setAttribute("aria-hidden", "false");
     document.body.classList.add("modal-abierto");
     botonCerrarModalPrincipal.focus();
+    actualizarFondoModal(true);
 }
 
+// Cierre animado del modal y devolucion del foco a la tarjeta activadora.
 function cerrarModal() {
-    if (!modalProyecto.classList.contains("is-open")) {
+    if (!modalProyecto.classList.contains("is-open") || modalCerrandose) {
         return;
     }
 
-    modalProyecto.classList.remove("is-open");
-    modalProyecto.setAttribute("aria-hidden", "true");
-    document.body.classList.remove("modal-abierto");
+    modalCerrandose = true;
+    modalProyecto.classList.add("is-closing");
 
-    if (ultimoElementoConFoco && document.contains(ultimoElementoConFoco)) {
-        ultimoElementoConFoco.focus();
+    const finalizarCierre = () => {
+        clearTimeout(temporizadorCierreModal);
+        modalProyecto.classList.remove("is-open", "is-closing");
+        modalProyecto.setAttribute("aria-hidden", "true");
+        document.body.classList.remove("modal-abierto");
+        actualizarFondoModal(false);
+        modalCerrandose = false;
+
+        if (ultimoElementoConFoco && document.contains(ultimoElementoConFoco)) {
+            ultimoElementoConFoco.focus();
+        }
+
+        ultimoElementoConFoco = null;
+    };
+
+    if (prefiereMovimientoReducido()) {
+        finalizarCierre();
+        return;
     }
 
-    ultimoElementoConFoco = null;
+    const contenidoModal = modalProyecto.querySelector(".project-modal__content");
+
+    temporizadorCierreModal = setTimeout(finalizarCierre, DURACION_CIERRE_MODAL);
+
+    if (contenidoModal) {
+        const manejarFinTransicion = (evento) => {
+            if (evento.target === contenidoModal && evento.propertyName === "transform") {
+                contenidoModal.removeEventListener("transitionend", manejarFinTransicion);
+
+                if (modalCerrandose) {
+                    finalizarCierre();
+                }
+            }
+        };
+
+        contenidoModal.addEventListener("transitionend", manejarFinTransicion);
+    }
 }
 
+// Carga remota con limite de tiempo para evitar que la interfaz quede esperando.
 async function cargarProyectos() {
+    if (cargaEnCurso) {
+        return;
+    }
+
+    cargaEnCurso = true;
     contenedorProyectos.setAttribute("aria-busy", "true");
     mostrarMensaje("Cargando proyectos...", "cargando", true);
     const controlador = new AbortController();
@@ -591,24 +826,34 @@ async function cargarProyectos() {
         }
 
         const datos = await respuesta.json();
+        const listaProyectos = obtenerListaProyectos(datos);
 
-        if (!Array.isArray(datos)) {
+        if (!listaProyectos) {
             throw new Error("El JSON recibido no es una lista de proyectos.");
         }
 
-        const proyectosNormalizados = datos.map((proyecto) => normalizarProyecto(proyecto));
+        const proyectosNormalizados = listaProyectos.map((proyecto) => normalizarProyecto(proyecto));
         actualizarContadores(proyectosNormalizados);
         mostrarProyectos(proyectosNormalizados);
     } catch (error) {
         console.error("Error al cargar proyectos:", error);
         actualizarContadores([]);
-        mostrarMensaje("No se han podido cargar los proyectos. Intentalo mas tarde.", "error");
+        const mensajeError = error.name === "AbortError" ?
+            "La carga est\u00e1 tardando demasiado. Int\u00e9ntalo de nuevo." :
+            "No se han podido cargar los proyectos. Int\u00e9ntalo m\u00e1s tarde.";
+
+        mostrarMensaje(mensajeError, "error", false, {
+            texto: "Reintentar",
+            manejador: cargarProyectos
+        });
     } finally {
+        cargaEnCurso = false;
         clearTimeout(temporizadorCarga);
         contenedorProyectos.setAttribute("aria-busy", "false");
     }
 }
 
+// Registro centralizado de eventos: mantiene todo conectado despues de validar el DOM.
 function registrarEventos() {
     const elementosNecesarios = [
         contenedorProyectos,
@@ -640,6 +885,8 @@ function registrarEventos() {
     viewportCarrusel.addEventListener("pointermove", moverArrastreCarrusel);
     viewportCarrusel.addEventListener("pointerup", terminarArrastreCarrusel);
     viewportCarrusel.addEventListener("pointercancel", cancelarArrastreCarrusel);
+    viewportCarrusel.addEventListener("pointerleave", abandonarArrastreCarrusel);
+    viewportCarrusel.addEventListener("lostpointercapture", cancelarArrastreCarrusel);
     viewportCarrusel.addEventListener("wheel", manejarRuedaCarrusel, { passive: false });
     viewportCarrusel.addEventListener("scroll", manejarScrollCarrusel, { passive: true });
     viewportCarrusel.addEventListener("keydown", (evento) => {
@@ -651,6 +898,16 @@ function registrarEventos() {
         if (evento.key === "ArrowLeft") {
             evento.preventDefault();
             anteriorProyecto();
+        }
+
+        if (evento.key === "Home") {
+            evento.preventDefault();
+            viewportCarrusel.scrollTo({ left: 0, behavior: "smooth" });
+        }
+
+        if (evento.key === "End") {
+            evento.preventDefault();
+            viewportCarrusel.scrollTo({ left: obtenerScrollMaximoCarrusel(), behavior: "smooth" });
         }
     });
 
@@ -695,7 +952,7 @@ function registrarEventos() {
     window.addEventListener("resize", recalcularCarrusel);
 
     document.addEventListener("keydown", (evento) => {
-        if (!modalProyecto.classList.contains("is-open")) {
+        if (!modalProyecto.classList.contains("is-open") || modalProyecto.classList.contains("is-closing")) {
             return;
         }
 
@@ -727,6 +984,7 @@ function registrarEventos() {
     return true;
 }
 
+// Arranque: primero pinta el tema para evitar parpadeos y luego pide los datos.
 aplicarTema(obtenerTemaGuardado());
 
 if (registrarEventos()) {

@@ -26,6 +26,7 @@
     --color-chip-borde: rgba(255, 255, 255, 0.18);
     --color-chip-fondo: rgba(0, 0, 0, 0.42);
     --color-chip-texto: rgba(255, 255, 255, 0.9);
+    --color-chip-sombra: rgba(0, 0, 0, 0.36);
     --color-boton-primario: rgba(110, 231, 183, 0.14);
     --color-boton-primario-hover: rgba(110, 231, 183, 0.22);
     --color-boton-primario-borde: rgba(110, 231, 183, 0.46);
@@ -75,6 +76,7 @@
     --color-chip-borde: rgba(255, 255, 255, 0.18);
     --color-chip-fondo: rgba(0, 0, 0, 0.42);
     --color-chip-texto: rgba(255, 255, 255, 0.9);
+    --color-chip-sombra: rgba(0, 0, 0, 0.22);
     --color-boton-primario: rgba(110, 231, 183, 0.14);
     --color-boton-primario-hover: rgba(110, 231, 183, 0.22);
     --color-boton-primario-borde: rgba(4, 120, 87, 0.36);
@@ -96,24 +98,22 @@
     --sombra-profunda: 0 2px 8px rgba(17, 24, 39, 0.08);
 }
 
+/* Ajuste base: evita que padding y bordes rompan los anchos calculados. */
 *,
 *::before,
 *::after {
     box-sizing: border-box;
 }
 
+/* Reset minimo para partir de un lienzo consistente entre navegadores. */
 * {
     margin: 0;
     padding: 0;
 }
 
-body,
-.cabecera,
-.boton-tema,
+/* Transiciones compartidas para elementos que cambian al alternar el tema. */
 .estadistica,
-.tarjeta-proyecto,
 .mensaje-proyectos,
-.project-modal__content,
 .project-modal__actions a,
 .project-modal__actions button,
 .pie-pagina {
@@ -125,13 +125,14 @@ html {
     scroll-behavior: smooth;
 }
 
+/* Fondo y tipografia global del portal. */
 body {
     max-width: 100%;
     min-height: 100vh;
     overflow-x: hidden;
     background:
-        radial-gradient(circle at 78% 0%, var(--color-brillo-1), transparent 30%),
-        radial-gradient(circle at 8% 16%, var(--color-brillo-2), transparent 28%),
+        linear-gradient(180deg, var(--color-brillo-1), transparent 260px),
+        linear-gradient(135deg, var(--color-brillo-2), transparent 420px),
         var(--color-fondo);
     color: var(--color-texto);
     font-family: Arial, Helvetica, sans-serif;
@@ -148,6 +149,7 @@ img {
     width: 100%;
 }
 
+/* Los enlaces heredan color para mantener la paleta bajo control. */
 a {
     color: inherit;
     text-decoration: none;
@@ -158,6 +160,7 @@ a {
     margin: 0 auto;
 }
 
+/* Cabecera fija: mantiene navegacion y cambio de tema accesibles. */
 .cabecera {
     position: sticky;
     top: 0;
@@ -181,7 +184,7 @@ a {
     justify-self: start;
     font-size: 0.98rem;
     font-weight: 800;
-    letter-spacing: 0.04em;
+    letter-spacing: 0;
 }
 
 .menu {
@@ -221,6 +224,7 @@ a {
     transform: translateY(-1px);
 }
 
+/* Bloque inicial de presentacion. */
 .seccion-inicio {
     padding: 86px 0 34px;
 }
@@ -234,7 +238,7 @@ a {
     color: var(--color-acento);
     font-size: 0.78rem;
     font-weight: 800;
-    letter-spacing: 0.12em;
+    letter-spacing: 0;
     text-transform: uppercase;
 }
 
@@ -247,12 +251,12 @@ h3 {
 h1 {
     max-width: 850px;
     margin-bottom: 22px;
-    font-size: clamp(2.8rem, 7vw, 6.4rem);
+    font-size: 2.8rem;
     letter-spacing: 0;
 }
 
 h2 {
-    font-size: clamp(1.8rem, 4vw, 3.1rem);
+    font-size: 1.8rem;
     letter-spacing: 0;
 }
 
@@ -262,6 +266,7 @@ h2 {
     font-size: 1.08rem;
 }
 
+/* Cabecera de la seccion de proyectos y contador principal. */
 .seccion-proyectos {
     padding: 54px 0 76px;
 }
@@ -283,7 +288,7 @@ h2 {
     min-width: 168px;
     padding: 14px 18px;
     border: 1px solid var(--color-borde);
-    border-radius: 14px;
+    border-radius: 8px;
     background-color: var(--color-filtro);
     text-align: center;
 }
@@ -304,6 +309,7 @@ h2 {
     text-transform: uppercase;
 }
 
+/* Carrusel horizontal: el viewport recibe el scroll y la pista guarda tarjetas. */
 .carrusel-proyectos {
     --peek-carrusel: clamp(28px, 6vw, 86px);
     position: relative;
@@ -350,7 +356,8 @@ h2 {
     flex: 0 0 clamp(260px, 30vw, 360px);
 }
 
-.carrusel-pista:has(.mensaje-proyectos--cargando) {
+/* Cualquier mensaje ocupa el ancho del carrusel, no solo el estado de carga. */
+.carrusel-pista--mensaje {
     justify-content: center;
     width: 100%;
     max-width: 100%;
@@ -362,6 +369,11 @@ h2 {
     display: none;
 }
 
+.carrusel-proyectos.carrusel-sin-movimiento .carrusel-viewport {
+    cursor: default;
+}
+
+/* Tarjetas generadas desde JavaScript. */
 .tarjeta-proyecto {
     /* Tarjeta tipo galeria: imagen protagonista, texto legible y movimiento ligero. */
     position: relative;
@@ -372,7 +384,7 @@ h2 {
     padding: 0;
     overflow: hidden;
     border: 1px solid var(--color-tarjeta-borde);
-    border-radius: 18px;
+    border-radius: 8px;
     background-color: var(--color-tarjeta);
     color: var(--color-texto);
     font: inherit;
@@ -391,6 +403,13 @@ h2 {
     box-shadow: var(--sombra-tarjeta-hover);
     transform: translateY(-6px);
     outline: none;
+}
+
+.tarjeta-proyecto.is-opening {
+    border-color: var(--color-tarjeta-borde-hover);
+    box-shadow: var(--sombra-tarjeta-hover);
+    filter: brightness(1.06);
+    transform: translateY(-4px) scale(0.985);
 }
 
 .tarjeta-proyecto::after {
@@ -426,6 +445,7 @@ h2 {
     transform: scale(1.055);
 }
 
+/* Metadatos y titulo de cada tarjeta. */
 .contenido-proyecto {
     position: relative;
     z-index: 2;
@@ -456,10 +476,12 @@ h2 {
     color: var(--color-chip-texto);
     font-size: 0.74rem;
     font-weight: 800;
+    box-shadow: 0 8px 24px var(--color-chip-sombra);
     backdrop-filter: blur(10px);
 }
 
-.centro-proyecto {
+.centro-proyecto,
+.curso-proyecto {
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -472,16 +494,17 @@ h2 {
 
 .tarjeta-proyecto h3 {
     color: var(--color-texto-invertido);
-    font-size: clamp(1.26rem, 2.2vw, 1.65rem);
+    font-size: 1.34rem;
     letter-spacing: 0;
     line-height: 1.12;
 }
 
+/* Estados informativos: carga, vacio y error. */
 .mensaje-proyectos {
     width: 100%;
     padding: 28px;
     border: 1px solid var(--color-borde);
-    border-radius: 14px;
+    border-radius: 8px;
     background-color: var(--color-mensaje);
     color: var(--color-texto-suave);
     font-weight: 800;
@@ -529,6 +552,32 @@ h2 {
     color: var(--color-error);
 }
 
+.mensaje-proyectos__accion {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 38px;
+    margin-top: 16px;
+    padding: 8px 14px;
+    border: 1px solid var(--color-boton-primario-borde);
+    border-radius: 999px;
+    background-color: var(--color-boton-primario);
+    color: var(--color-texto);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 900;
+    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.mensaje-proyectos__accion:hover,
+.mensaje-proyectos__accion:focus-visible {
+    border-color: var(--color-foco-borde);
+    background-color: var(--color-boton-primario-hover);
+    outline: none;
+    transform: translateY(-1px);
+}
+
 .barra-carga {
     position: relative;
     width: min(100%, 900px);
@@ -565,6 +614,7 @@ h2 {
     }
 }
 
+/* Controles laterales del carrusel. */
 .carrusel-boton {
     position: absolute;
     top: 50%;
@@ -633,18 +683,33 @@ h2 {
     }
 }
 
+/* Modal de detalle reutilizado por todas las tarjetas. */
 .project-modal {
     position: fixed;
     inset: 0;
     z-index: 9999;
-    display: none;
+    display: flex;
     align-items: center;
     justify-content: center;
     padding: 24px;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+        opacity 0.28s ease,
+        visibility 0s linear 0.28s;
 }
 
 .project-modal.is-open {
-    display: flex;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition-delay: 0s;
+}
+
+.project-modal.is-closing {
+    opacity: 0;
+    pointer-events: none;
 }
 
 .project-modal__overlay {
@@ -652,6 +717,16 @@ h2 {
     inset: 0;
     background-color: var(--color-modal-overlay);
     backdrop-filter: blur(10px);
+    opacity: 0;
+    transition: opacity 0.28s ease;
+}
+
+.project-modal.is-open .project-modal__overlay {
+    opacity: 1;
+}
+
+.project-modal.is-closing .project-modal__overlay {
+    opacity: 0;
 }
 
 .project-modal__content {
@@ -661,10 +736,30 @@ h2 {
     max-height: 85vh;
     overflow-y: auto;
     border: 1px solid var(--color-borde);
-    border-radius: 20px;
+    border-radius: 8px;
     background-color: var(--color-modal-fondo);
     color: var(--color-texto);
     box-shadow: 0 28px 90px rgba(0, 0, 0, 0.58);
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+    transform-origin: center;
+    transition:
+        opacity 0.28s ease,
+        transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 0.28s ease,
+        color 0.28s ease,
+        border-color 0.28s ease,
+        box-shadow 0.28s ease;
+}
+
+.project-modal.is-open .project-modal__content {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+
+.project-modal.is-closing .project-modal__content {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
 }
 
 .project-modal__close {
@@ -717,12 +812,15 @@ h2 {
     color: var(--color-texto-suave);
     font-size: 0.74rem;
     font-weight: 800;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
 }
 
 .project-modal__body h2 {
     margin-bottom: 10px;
     color: var(--color-texto);
-    font-size: clamp(1.45rem, 3vw, 2rem);
+    font-size: 1.5rem;
     letter-spacing: 0;
 }
 
@@ -753,6 +851,7 @@ h2 {
     cursor: pointer;
     font: inherit;
     font-weight: 900;
+    text-align: center;
 }
 
 [data-theme="light"] .project-modal__actions a,
@@ -775,7 +874,8 @@ h2 {
 .carrusel-boton:focus-visible,
 .project-modal__close:focus-visible,
 .project-modal__actions a:focus-visible,
-.project-modal__actions button:focus-visible {
+.project-modal__actions button:focus-visible,
+.mensaje-proyectos__accion:focus-visible {
     outline: 2px solid var(--color-acento);
     outline-offset: 3px;
 }
@@ -790,6 +890,7 @@ h2 {
     display: none;
 }
 
+/* Pie de pagina simple con informacion de origen. */
 .pie-pagina {
     padding: 34px 0;
     border-top: 1px solid var(--color-borde);
@@ -804,6 +905,7 @@ h2 {
 }
 
 @media (max-width: 900px) {
+    /* El contador baja debajo del encabezado en pantallas medias. */
     .encabezado-seccion {
         grid-template-columns: 1fr;
         align-items: start;
@@ -815,6 +917,23 @@ h2 {
 }
 
 @media (min-width: 760px) {
+    h1 {
+        font-size: 5.3rem;
+    }
+
+    h2 {
+        font-size: 2.7rem;
+    }
+
+    .tarjeta-proyecto h3 {
+        font-size: 1.54rem;
+    }
+
+    .project-modal__body h2 {
+        font-size: 1.9rem;
+    }
+
+    /* En escritorio el modal separa imagen y contenido en dos columnas. */
     .project-modal__content {
         display: grid;
         grid-template-columns: minmax(280px, 0.86fr) minmax(0, 1fr);
@@ -830,7 +949,18 @@ h2 {
     }
 }
 
+@media (min-width: 1100px) {
+    h1 {
+        font-size: 6.15rem;
+    }
+
+    h2 {
+        font-size: 3rem;
+    }
+}
+
 @media (max-width: 680px) {
+    /* Adaptaciones moviles: navegacion apilada y controles mas compactos. */
     .pie-contenido {
         flex-direction: column;
         align-items: flex-start;
@@ -850,6 +980,14 @@ h2 {
 
     .seccion-inicio {
         padding: 62px 0 26px;
+    }
+
+    h1 {
+        font-size: 2.45rem;
+    }
+
+    h2 {
+        font-size: 1.65rem;
     }
 
     .seccion-proyectos {

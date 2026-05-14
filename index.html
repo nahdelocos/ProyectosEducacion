@@ -3,20 +3,25 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Galer&iacute;a visual de proyectos educativos conectada a Google Sheets.">
+    <meta name="theme-color" content="#050607">
     <title>Portal de Proyectos | Educaci&oacute;n Navarra</title>
+    <!-- Hoja de estilos principal de toda la pagina. -->
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
     <!-- Navegacion principal del portal -->
     <header class="cabecera">
-        <nav class="barra-navegacion" aria-label="Navegacion principal">
+        <nav class="barra-navegacion" aria-label="Navegaci&oacute;n principal">
             <a class="logo" href="#inicio">Educaci&oacute;n Navarra</a>
 
+            <!-- Enlaces internos a las secciones principales. -->
             <ul class="menu">
                 <li><a href="#inicio">Inicio</a></li>
                 <li><a href="#proyectos">Proyectos</a></li>
             </ul>
 
+            <!-- JavaScript actualiza el icono y la etiqueta segun el tema activo. -->
             <button id="boton-tema" class="boton-tema" type="button" aria-label="Cambiar a tema claro">
                 &#9728;&#65039;
             </button>
@@ -44,8 +49,9 @@
                         <h2>Explora la colecci&oacute;n</h2>
                     </div>
 
-                    <div class="estadisticas-proyectos" aria-label="Estadisticas del portal">
+                    <div class="estadisticas-proyectos" aria-label="Estad&iacute;sticas del portal">
                         <article class="estadistica">
+                            <!-- El total se rellena despues de cargar los datos remotos. -->
                             <span id="total-proyectos" aria-live="polite">0</span>
                             <p>Proyectos subidos</p>
                         </article>
@@ -58,6 +64,7 @@
                         <div id="contenedor-proyectos" class="carrusel-pista" aria-live="polite" aria-busy="false"></div>
                     </div>
 
+                    <!-- Botones vacios visualmente: CSS dibuja las flechas con pseudo-elementos. -->
                     <button class="carrusel-boton carrusel-boton-prev" type="button" aria-label="Proyecto anterior" aria-controls="contenedor-proyectos"></button>
                     <button class="carrusel-boton carrusel-boton-next" type="button" aria-label="Proyecto siguiente" aria-controls="contenedor-proyectos"></button>
                 </div>
@@ -74,8 +81,10 @@
 
     <!-- Modal unico reutilizable: JavaScript rellena aqui el proyecto seleccionado. -->
     <div id="project-modal" class="project-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="modal-title" aria-describedby="modal-description">
+        <!-- Capa para oscurecer el fondo y cerrar el modal al hacer clic fuera. -->
         <div class="project-modal__overlay" data-modal-close></div>
 
+        <!-- Contenido del modal: imagen, metadatos, descripcion y acciones. -->
         <div class="project-modal__content">
             <button type="button" class="project-modal__close" aria-label="Cerrar modal" data-modal-close>&times;</button>
 
@@ -103,6 +112,7 @@
         </div>
     </div>
 
-    <script src="js/script.js"></script>
+    <!-- Logica de carga, carrusel, tema y modal. -->
+    <script src="js/script.js" defer></script>
 </body>
 </html>
