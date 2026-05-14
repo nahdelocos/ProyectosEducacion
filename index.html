@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal de Proyectos | Educaci&oacute;n Navarra</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- Navegacion principal del portal -->
+    <header class="cabecera">
+        <nav class="barra-navegacion" aria-label="Navegacion principal">
+            <a class="logo" href="#inicio">Educaci&oacute;n Navarra</a>
+
+            <ul class="menu">
+                <li><a href="#inicio">Inicio</a></li>
+                <li><a href="#proyectos">Proyectos</a></li>
+            </ul>
+
+            <button id="boton-tema" class="boton-tema" type="button" aria-label="Cambiar a tema claro">
+                &#9728;&#65039;
+            </button>
+        </nav>
+    </header>
+
+    <main>
+        <!-- Presentacion breve del portal -->
+        <section id="inicio" class="seccion-inicio">
+            <div class="contenedor inicio-contenido">
+                <p class="etiqueta">Portal de proyectos</p>
+                <h1>Galer&iacute;a de proyectos</h1>
+                <p class="texto-destacado">
+                    Un espacio visual para consultar proyectos educativos.
+                </p>
+            </div>
+        </section>
+
+        <!-- Zona principal: estadisticas y carrusel cargado con JavaScript -->
+        <section id="proyectos" class="seccion-proyectos">
+            <div class="contenedor">
+                <div class="encabezado-seccion">
+                    <div>
+                        <p class="etiqueta">Proyectos</p>
+                        <h2>Explora la colecci&oacute;n</h2>
+                    </div>
+
+                    <div class="estadisticas-proyectos" aria-label="Estadisticas del portal">
+                        <article class="estadistica">
+                            <span id="total-proyectos" aria-live="polite">0</span>
+                            <p>Proyectos subidos</p>
+                        </article>
+                    </div>
+                </div>
+
+                <!-- JavaScript inserta aqui las tarjetas recibidas desde Apps Script. -->
+                <div class="carrusel-proyectos" aria-label="Carrusel de proyectos">
+                    <div class="carrusel-viewport" tabindex="0" aria-label="Lista horizontal de proyectos">
+                        <div id="contenedor-proyectos" class="carrusel-pista" aria-live="polite" aria-busy="false"></div>
+                    </div>
+
+                    <button class="carrusel-boton carrusel-boton-prev" type="button" aria-label="Proyecto anterior" aria-controls="contenedor-proyectos"></button>
+                    <button class="carrusel-boton carrusel-boton-next" type="button" aria-label="Proyecto siguiente" aria-controls="contenedor-proyectos"></button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="pie-pagina">
+        <div class="contenedor pie-contenido">
+            <p>&copy; 2026 Educaci&oacute;n Navarra</p>
+            <p>Portal conectado a Google Sheets</p>
+        </div>
+    </footer>
+
+    <!-- Modal unico reutilizable: JavaScript rellena aqui el proyecto seleccionado. -->
+    <div id="project-modal" class="project-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="modal-title" aria-describedby="modal-description">
+        <div class="project-modal__overlay" data-modal-close></div>
+
+        <div class="project-modal__content">
+            <button type="button" class="project-modal__close" aria-label="Cerrar modal" data-modal-close>&times;</button>
+
+            <img id="modal-image" class="project-modal__image" src="img/proyecto-default.jpg" alt="">
+
+            <div class="project-modal__body">
+                <div class="project-modal__meta">
+                    <p id="modal-center">Centro no indicado</p>
+                    <p id="modal-course">Curso no indicado</p>
+                </div>
+
+                <h2 id="modal-title">Proyecto sin t&iacute;tulo</h2>
+                <p id="modal-description">Sin descripci&oacute;n disponible.</p>
+
+                <div class="project-modal__actions">
+                    <a id="modal-link" href="#" target="_blank" rel="noopener noreferrer">
+                        Ir al proyecto
+                    </a>
+
+                    <button type="button" id="modal-close-button" data-modal-close>
+                        Cerrar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/script.js"></script>
+</body>
+</html>
