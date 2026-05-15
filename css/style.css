@@ -113,6 +113,8 @@
 
 /* Transiciones compartidas para elementos que cambian al alternar el tema. */
 .estadistica,
+.logo-header-link,
+.logos-footer,
 .mensaje-proyectos,
 .project-modal__actions a,
 .project-modal__actions button,
@@ -185,6 +187,32 @@ a {
     font-size: 0.98rem;
     font-weight: 800;
     letter-spacing: 0;
+}
+
+.logo-header-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
+    max-width: min(74px, 28vw);
+    min-height: 50px;
+    padding: 6px;
+    border: 1px solid var(--color-borde);
+    border-radius: 12px;
+    background-color: rgba(255, 255, 255, 0.08);
+    box-shadow: none;
+}
+
+.logo-header {
+    width: auto;
+    max-width: 42px;
+    max-height: 42px;
+    height: auto;
+    object-fit: contain;
+}
+
+[data-theme="light"] .logo-header-link {
+    background-color: rgba(0, 0, 0, 0.04);
 }
 
 .menu {
@@ -868,6 +896,7 @@ h2 {
 }
 
 .menu a:focus-visible,
+.logo-header-link:focus-visible,
 .boton-tema:focus-visible,
 .tarjeta-proyecto:focus-visible,
 .carrusel-viewport:focus-visible,
@@ -899,9 +928,36 @@ h2 {
 
 .pie-contenido {
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    gap: 24px;
     font-size: 0.9rem;
+}
+
+.pie-texto {
+    display: grid;
+    gap: 2px;
+}
+
+.logos-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 14px;
+    max-width: 100%;
+    padding: 10px;
+    border: 1px solid var(--color-borde);
+    border-radius: 8px;
+    background-color: rgba(255, 255, 255, 0.9);
+}
+
+.logos-footer img {
+    width: auto;
+    max-width: min(210px, 64vw);
+    max-height: 44px;
+    height: auto;
+    object-fit: contain;
 }
 
 @media (max-width: 900px) {
@@ -970,6 +1026,17 @@ h2 {
         grid-template-columns: 1fr auto;
         gap: 14px;
         padding-block: 16px;
+    }
+
+    .logo-header-link {
+        max-width: 66px;
+        min-height: 46px;
+        padding: 5px;
+    }
+
+    .logo-header {
+        max-width: 38px;
+        max-height: 38px;
     }
 
     .menu {
@@ -1045,6 +1112,15 @@ h2 {
 
     .project-modal__actions {
         flex-direction: column;
+    }
+
+    .logos-footer {
+        justify-content: flex-start;
+        width: 100%;
+    }
+
+    .logos-footer img {
+        max-height: 38px;
     }
 }
 

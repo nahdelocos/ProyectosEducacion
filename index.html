@@ -6,6 +6,7 @@
     <meta name="description" content="Galer&iacute;a visual de proyectos educativos conectada a Google Sheets.">
     <meta name="theme-color" content="#050607">
     <title>Portal de Proyectos | Educaci&oacute;n Navarra</title>
+    <link rel="icon" type="image/png" href="img/logos/FP%20colores.PNG">
     <!-- Hoja de estilos principal de toda la pagina. -->
     <link rel="stylesheet" href="css/style.css">
 </head>
@@ -13,7 +14,9 @@
     <!-- Navegacion principal del portal -->
     <header class="cabecera">
         <nav class="barra-navegacion" aria-label="Navegaci&oacute;n principal">
-            <a class="logo" href="#inicio">Educaci&oacute;n Navarra</a>
+            <a class="logo logo-header-link" href="#inicio" aria-label="FP Navarra - Inicio">
+                <img class="logo-header" src="img/logos/FP%20colores.PNG" alt="Logo de FP Navarra">
+            </a>
 
             <!-- Enlaces internos a las secciones principales. -->
             <ul class="menu">
@@ -74,8 +77,14 @@
 
     <footer class="pie-pagina">
         <div class="contenedor pie-contenido">
-            <p>&copy; 2026 Educaci&oacute;n Navarra</p>
-            <p>Portal conectado a Google Sheets</p>
+            <div class="pie-texto">
+                <p>&copy; 2026 Educaci&oacute;n Navarra</p>
+                <p>Portal conectado a Google Sheets</p>
+            </div>
+
+            <div class="logos-footer" aria-label="Logos institucionales">
+                <img src="img/logos/Logo FP.PNG" alt="Logo de Formaci&oacute;n Profesional Navarra">
+            </div>
         </div>
     </footer>
 
