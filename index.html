@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Galer&iacute;a visual de proyectos educativos conectada a Google Sheets.">
+    <meta name="description" content="Portal visual de proyectos educativos de Formaci&oacute;n Profesional Navarra.">
     <meta name="theme-color" content="#050607">
     <title>Portal de Proyectos | Educaci&oacute;n Navarra</title>
     <link rel="icon" type="image/png" href="img/logos/FP%20colores.PNG">
@@ -13,7 +13,7 @@
 <body>
     <!-- Navegacion principal del portal -->
     <header class="cabecera">
-        <nav class="barra-navegacion" aria-label="Navegaci&oacute;n principal">
+        <nav class="barra-navegacion contenedor" aria-label="Navegaci&oacute;n principal">
             <a class="logo logo-header-link" href="#inicio" aria-label="FP Navarra - Inicio">
                 <img class="logo-header" src="img/logos/FP%20colores.PNG" alt="Logo de FP Navarra">
             </a>
@@ -35,17 +35,26 @@
         <!-- Presentacion breve del portal -->
         <section id="inicio" class="seccion-inicio">
             <div class="contenedor inicio-contenido">
-                <p class="etiqueta">Portal de proyectos</p>
-                <h1>Galer&iacute;a de proyectos</h1>
+                <div class="hero-marca">
+                    <span class="etiqueta">Portal de proyectos</span>
+                    <span class="hero-chip">Formaci&oacute;n Profesional Navarra</span>
+                </div>
+                <h1>Proyectos educativos con mirada profesional</h1>
                 <p class="texto-destacado">
-                    Un espacio visual para consultar proyectos educativos.
+                    Explora iniciativas realizadas en centros de Formaci&oacute;n Profesional de Navarra, reunidas en una galer&iacute;a visual clara, moderna y accesible.
                 </p>
+                <div class="hero-acciones">
+                    <a class="boton-principal" href="#proyectos">Ver proyectos</a>
+                    <span class="hero-nota">Iniciativas educativas reales y actualizadas</span>
+                </div>
             </div>
         </section>
 
+        <div class="section-divider" aria-hidden="true"></div>
+
         <!-- Zona principal: estadisticas y carrusel cargado con JavaScript -->
         <section id="proyectos" class="seccion-proyectos">
-            <div class="contenedor">
+            <div class="contenedor proyectos-contenedor">
                 <div class="encabezado-seccion">
                     <div>
                         <p class="etiqueta">Proyectos</p>
@@ -56,12 +65,12 @@
                         <article class="estadistica">
                             <!-- El total se rellena despues de cargar los datos remotos. -->
                             <span id="total-proyectos" aria-live="polite">0</span>
-                            <p>Proyectos subidos</p>
+                            <p>Proyectos publicados</p>
                         </article>
                     </div>
                 </div>
 
-                <!-- JavaScript inserta aqui las tarjetas recibidas desde Apps Script. -->
+                <!-- JavaScript inserta aqui las tarjetas de proyectos. -->
                 <div class="carrusel-proyectos" aria-label="Carrusel de proyectos">
                     <div class="carrusel-viewport" tabindex="0" aria-label="Lista horizontal de proyectos">
                         <div id="contenedor-proyectos" class="carrusel-pista" aria-live="polite" aria-busy="false"></div>
@@ -78,12 +87,12 @@
     <footer class="pie-pagina">
         <div class="contenedor pie-contenido">
             <div class="pie-texto">
-                <p>&copy; 2026 Educaci&oacute;n Navarra</p>
-                <p>Portal conectado a Google Sheets</p>
+                <p class="pie-titulo">Portal de Proyectos de Formaci&oacute;n Profesional Navarra</p>
+                <p>&copy; 2026 Educaci&oacute;n Navarra &middot; Proyectos educativos y colaborativos</p>
             </div>
 
             <div class="logos-footer" aria-label="Logos institucionales">
-                <img src="img/logos/Logo FP.PNG" alt="Logo de Formaci&oacute;n Profesional Navarra">
+                <img id="logo-footer-fp" class="logo-footer-fp" src="img/logos/Logo%20FP.PNG" alt="Logo de Formaci&oacute;n Profesional Navarra">
             </div>
         </div>
     </footer>
@@ -97,7 +106,7 @@
         <div class="project-modal__content">
             <button type="button" class="project-modal__close" aria-label="Cerrar modal" data-modal-close>&times;</button>
 
-            <img id="modal-image" class="project-modal__image" src="img/proyecto-default.jpg" alt="">
+            <img id="modal-image" class="project-modal__image" src="img/proyecto-default.jpg" alt="Imagen del proyecto seleccionado">
 
             <div class="project-modal__body">
                 <div class="project-modal__meta">
@@ -109,7 +118,7 @@
                 <p id="modal-description">Sin descripci&oacute;n disponible.</p>
 
                 <div class="project-modal__actions">
-                    <a id="modal-link" href="#" target="_blank" rel="noopener noreferrer">
+                    <a id="modal-link" class="is-hidden" hidden aria-disabled="true">
                         Ir al proyecto
                     </a>
 

@@ -1,13 +1,11 @@
-// Fuente de datos del portal:
-// Google Sheets funciona como una base de datos sencilla para guardar los proyectos.
-// Apps Script actua como API, lee la hoja y devuelve los datos en formato JSON.
-// Cada fila de la hoja representa un proyecto y cada columna representa un campo.
+// Fuente de datos del portal: el endpoint devuelve los proyectos en formato JSON.
 const URL_PROYECTOS = "https://script.google.com/macros/s/AKfycbxs8noCHi1IpGh14EdBx6RtNdDsGU7xnCw3qph0ElYseuoSunAzo7u8Yg4r0TeQd5UR/exec?accion=proyectos";
 
 // Configuracion de la experiencia: imagen segura, tiempos y sensibilidad gestual.
 const IMAGEN_POR_DEFECTO = "img/proyecto-default.jpg";
 const TIEMPO_MAXIMO_CARGA = 15000;
 const UMBRAL_CLICK_CARRUSEL = 8;
+const TOLERANCIA_LIMITE_CARRUSEL = 2;
 const FACTOR_DESPLAZAMIENTO_BOTON = 1.08;
 const FACTOR_DESPLAZAMIENTO_ARRASTRE = 1.45;
 const FACTOR_DESPLAZAMIENTO_RUEDA = 1.18;
@@ -17,6 +15,7 @@ const DURACION_CIERRE_MODAL = 320;
 const DURACION_FEEDBACK_TARJETA = 180;
 const CLASE_ENLACE_OCULTO = "is-hidden";
 const CLASE_PISTA_MENSAJE = "carrusel-pista--mensaje";
+const HOSTS_DESARROLLO = new Set(["localhost", "127.0.0.1", ""]);
 const RUTAS_IMAGEN_CORREGIDAS = new Map([
     ["img/gigantes.png", "img/Gigantes.png"]
 ]);
@@ -29,6 +28,7 @@ const botonAnteriorCarrusel = document.querySelector(".carrusel-boton-prev");
 const botonSiguienteCarrusel = document.querySelector(".carrusel-boton-next");
 const totalProyectos = document.querySelector("#total-proyectos");
 const botonTema = document.querySelector("#boton-tema");
+const logoFooterFp = document.querySelector("#logo-footer-fp");
 
 const modalProyecto = document.querySelector("#project-modal");
 const modalFoto = document.querySelector("#modal-image");
@@ -40,6 +40,8 @@ const modalEnlace = document.querySelector("#modal-link");
 const botonCerrarModalPrincipal = document.querySelector(".project-modal__close");
 const botonesCerrarModal = [...document.querySelectorAll("[data-modal-close]")];
 const elementosFondoModal = [...document.querySelectorAll("header, main, footer")];
+const LOGO_FOOTER_CLARO = "img/logos/Logo%20FP.PNG";
+const LOGO_FOOTER_OSCURO = "img/logos/logo_fp_letras_blancas_fondo_transparente.png";
 
 // Estado compartido entre carrusel, tarjetas y modal.
 let proyectosVisibles = [];
@@ -64,6 +66,20 @@ let modalCerrandose = false;
 let cargaEnCurso = false;
 let tarjetaFeedbackActual = null;
 let ultimoElementoConFoco = null;
+
+function registrarIncidenciaDesarrollo(mensaje, error = null, nivel = "error") {
+    if (!HOSTS_DESARROLLO.has(window.location.hostname)) {
+        return;
+    }
+
+    const registrar = nivel === "warn" ? console.warn : console.error;
+    if (error) {
+        registrar(mensaje, error);
+        return;
+    }
+
+    registrar(mensaje);
+}
 
 // Limpia el estado interno del arrastre sin tocar la posicion del scroll.
 function limpiarEstadoArrastreCarrusel() {
@@ -90,6 +106,10 @@ function obtenerTemaGuardado() {
 function aplicarTema(tema) {
     document.documentElement.setAttribute("data-theme", tema);
 
+    if (logoFooterFp) {
+        logoFooterFp.src = tema === "dark" ? LOGO_FOOTER_OSCURO : LOGO_FOOTER_CLARO;
+    }
+
     if (!botonTema) {
         return;
     }
@@ -111,7 +131,7 @@ function cambiarTema() {
     try {
         localStorage.setItem("theme", nuevoTema);
     } catch (error) {
-        console.warn("No se pudo guardar el tema en localStorage:", error);
+        registrarIncidenciaDesarrollo("No se pudo guardar el tema en localStorage.", error, "warn");
     }
 
     aplicarTema(nuevoTema);
@@ -161,7 +181,7 @@ function normalizarProyecto(proyecto) {
     const descripcionProyecto = datosProyecto.descripcion_larga ?? datosProyecto.descripcion;
 
     return {
-        id: datosProyecto.id,
+        id: obtenerTexto(datosProyecto.id, "") || null,
         titulo: obtenerTexto(datosProyecto.titulo, "Proyecto sin t\u00edtulo"),
         centro: obtenerTexto(datosProyecto.centro, "Centro no indicado"),
         descripcion_larga: obtenerTexto(descripcionProyecto, "Sin descripci\u00f3n disponible."),
@@ -194,12 +214,16 @@ function actualizarEstadoControlesCarrusel() {
     }
 
     const scrollMaximo = obtenerScrollMaximoCarrusel();
-    const hayDesplazamiento = scrollMaximo > 2;
-    const posicionActual = Math.min(viewportCarrusel.scrollLeft, scrollMaximo);
+    const hayDesplazamiento = scrollMaximo > TOLERANCIA_LIMITE_CARRUSEL;
+    const posicionActual = limitarScrollCarrusel(viewportCarrusel.scrollLeft);
+
+    if (Math.abs(viewportCarrusel.scrollLeft - posicionActual) > 0.5) {
+        viewportCarrusel.scrollLeft = posicionActual;
+    }
 
     carruselProyectos.classList.toggle("carrusel-sin-movimiento", !hayDesplazamiento);
-    botonAnteriorCarrusel.disabled = !hayDesplazamiento || posicionActual <= 2;
-    botonSiguienteCarrusel.disabled = !hayDesplazamiento || posicionActual >= scrollMaximo - 2;
+    botonAnteriorCarrusel.disabled = !hayDesplazamiento || posicionActual <= TOLERANCIA_LIMITE_CARRUSEL;
+    botonSiguienteCarrusel.disabled = !hayDesplazamiento || posicionActual >= scrollMaximo - TOLERANCIA_LIMITE_CARRUSEL;
 }
 
 function reiniciarCarrusel() {
@@ -249,11 +273,14 @@ function mostrarMensaje(texto, tipo = "info", mostrarBarra = false, accion = nul
         mensaje.appendChild(barraCarga);
     }
 
-    if (accion) {
+    const textoAccion = accion ? obtenerTexto(accion.texto, "") : "";
+    const accionValida = textoAccion !== "" && typeof accion?.manejador === "function";
+
+    if (accionValida) {
         const botonAccion = document.createElement("button");
         botonAccion.classList.add("mensaje-proyectos__accion");
         botonAccion.type = "button";
-        botonAccion.textContent = accion.texto;
+        botonAccion.textContent = textoAccion;
         botonAccion.addEventListener("click", accion.manejador);
         mensaje.appendChild(botonAccion);
     }
@@ -285,19 +312,26 @@ function corregirScrollCarrusel() {
 
     const scrollLimitado = limitarScrollCarrusel(viewportCarrusel.scrollLeft);
 
-    if (Math.abs(viewportCarrusel.scrollLeft - scrollLimitado) > 1) {
+    if (Math.abs(viewportCarrusel.scrollLeft - scrollLimitado) > 0.5) {
         viewportCarrusel.scrollLeft = scrollLimitado;
     }
 }
 
 function desplazarCarrusel(direccion) {
+    const scrollActual = limitarScrollCarrusel(viewportCarrusel.scrollLeft);
     const siguienteScroll = limitarScrollCarrusel(
-        viewportCarrusel.scrollLeft + direccion * calcularDesplazamientoCarrusel()
+        scrollActual + direccion * calcularDesplazamientoCarrusel()
     );
+
+    if (Math.abs(siguienteScroll - scrollActual) <= 0.5) {
+        viewportCarrusel.scrollLeft = siguienteScroll;
+        actualizarEstadoControlesCarrusel();
+        return;
+    }
 
     viewportCarrusel.scrollTo({
         left: siguienteScroll,
-        behavior: "smooth"
+        behavior: prefiereMovimientoReducido() ? "auto" : "smooth"
     });
 }
 
@@ -446,20 +480,30 @@ function manejarRuedaCarrusel(evento) {
         return;
     }
 
+    const scrollMaximo = obtenerScrollMaximoCarrusel();
+
+    if (scrollMaximo <= TOLERANCIA_LIMITE_CARRUSEL) {
+        return;
+    }
+
     const deltaCarrusel = gestoHorizontal ? deltaX : deltaY;
-    const scrollActual = viewportCarrusel.scrollLeft;
+    const scrollActual = limitarScrollCarrusel(viewportCarrusel.scrollLeft);
     const scrollSiguiente = limitarScrollCarrusel(
         scrollActual + deltaCarrusel * FACTOR_DESPLAZAMIENTO_RUEDA
     );
     const puedeMoverse = Math.abs(scrollSiguiente - scrollActual) > 0.5;
 
+    evento.preventDefault();
+
     if (!puedeMoverse) {
+        viewportCarrusel.scrollLeft = scrollSiguiente;
+        actualizarEstadoControlesCarrusel();
         return;
     }
 
-    evento.preventDefault();
     bloquearClickTemporalmente();
     viewportCarrusel.scrollLeft = scrollSiguiente;
+    actualizarEstadoControlesCarrusel();
 }
 
 function manejarScrollCarrusel() {
@@ -489,9 +533,10 @@ function actualizarContadores(listaProyectos) {
     totalProyectos.textContent = listaProyectos.length;
 }
 
-// Imagenes seguras: si la URL de la hoja falla, se cambia una sola vez al fallback.
+// Imagenes seguras: si la ruta falla, se cambia una sola vez al fallback.
 function asignarImagenConFallback(imagen, src, textoAlternativo) {
-    imagen.alt = textoAlternativo;
+    imagen.alt = obtenerTexto(textoAlternativo, "Imagen del proyecto");
+    imagen.referrerPolicy = "no-referrer";
     imagen.onerror = () => {
         imagen.onerror = null;
         imagen.src = IMAGEN_POR_DEFECTO;
@@ -688,7 +733,7 @@ function animarTarjetaApertura(tarjeta) {
     }, DURACION_FEEDBACK_TARJETA);
 }
 
-// El enlace del modal se muestra solo si la hoja trae una URL http/https valida.
+// El enlace del modal se muestra solo si el proyecto trae una URL http/https valida.
 function actualizarEnlaceModal(urlProyecto) {
     if (!modalEnlace) {
         return;
@@ -754,7 +799,9 @@ function abrirModal(proyecto, elementoActivador = document.activeElement) {
     modalProyecto.classList.add("is-open");
     modalProyecto.setAttribute("aria-hidden", "false");
     document.body.classList.add("modal-abierto");
-    botonCerrarModalPrincipal.focus();
+    if (botonCerrarModalPrincipal instanceof HTMLElement) {
+        botonCerrarModalPrincipal.focus();
+    }
     actualizarFondoModal(true);
 }
 
@@ -836,7 +883,7 @@ async function cargarProyectos() {
         actualizarContadores(proyectosNormalizados);
         mostrarProyectos(proyectosNormalizados);
     } catch (error) {
-        console.error("Error al cargar proyectos:", error);
+        registrarIncidenciaDesarrollo("Error al cargar proyectos.", error);
         actualizarContadores([]);
         const mensajeError = error.name === "AbortError" ?
             "La carga est\u00e1 tardando demasiado. Int\u00e9ntalo de nuevo." :
@@ -853,7 +900,7 @@ async function cargarProyectos() {
     }
 }
 
-// Registro centralizado de eventos: mantiene todo conectado despues de validar el DOM.
+// Registro centralizado de eventos: mantiene la interfaz sincronizada despues de validar el DOM.
 function registrarEventos() {
     const elementosNecesarios = [
         contenedorProyectos,
@@ -874,7 +921,7 @@ function registrarEventos() {
     ];
 
     if (elementosNecesarios.some((elemento) => !elemento)) {
-        console.error("Faltan elementos esenciales del DOM. Revisa index.html.");
+        registrarIncidenciaDesarrollo("Faltan elementos esenciales del DOM. Revisa index.html.");
         return false;
     }
 
@@ -902,12 +949,15 @@ function registrarEventos() {
 
         if (evento.key === "Home") {
             evento.preventDefault();
-            viewportCarrusel.scrollTo({ left: 0, behavior: "smooth" });
+            viewportCarrusel.scrollTo({ left: 0, behavior: prefiereMovimientoReducido() ? "auto" : "smooth" });
         }
 
         if (evento.key === "End") {
             evento.preventDefault();
-            viewportCarrusel.scrollTo({ left: obtenerScrollMaximoCarrusel(), behavior: "smooth" });
+            viewportCarrusel.scrollTo({
+                left: obtenerScrollMaximoCarrusel(),
+                behavior: prefiereMovimientoReducido() ? "auto" : "smooth"
+            });
         }
     });
 

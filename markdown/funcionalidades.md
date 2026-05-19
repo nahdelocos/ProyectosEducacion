@@ -64,7 +64,7 @@ El carrusel permite:
 - Desplazarse entre proyectos con flechas.
 - Moverse con gesto tactil en movil.
 - Avanzar con el desplazamiento horizontal del panel tactil de un portatil.
-- Volver al inicio o al final usando las flechas cuando se alcanza un extremo.
+- Detenerse correctamente al llegar al primer o ultimo proyecto, sin bucle infinito.
 - Ver varias tarjetas a la vez en pantallas grandes.
 - Adaptarse a movil, tablet y ordenador.
 
@@ -119,8 +119,6 @@ Si el proyecto no tiene URL, el boton no se muestra.
 La pagina calcula automaticamente:
 
 - Total de proyectos.
-- Total de centros.
-- Total de cursos.
 
 Estos datos no estan escritos a mano. Se calculan a partir del JSON recibido desde Google Sheets.
 
