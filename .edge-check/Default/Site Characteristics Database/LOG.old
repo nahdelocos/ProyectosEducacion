@@ -1,5 +1,0 @@
-2026/05/18-11:20:45.771 1cc4 Log #3: 1 ops saved to Table #4 OK
-2026/05/18-11:20:45.821 1cc4 Archiving C:\Proyecto\.edge-check\Default\Site Characteristics Database/000003.log: OK
-2026/05/18-11:20:45.821 1cc4 Table #4: 1 entries OK
-2026/05/18-11:20:45.827 1cc4 Archiving C:\Proyecto\.edge-check\Default\Site Characteristics Database/MANIFEST-000001: OK
-2026/05/18-11:20:45.839 1cc4 **** Repaired leveldb C:\Proyecto\.edge-check\Default\Site Characteristics Database; recovered 1 files; 130 bytes. Some data may have been lost. ****
